@@ -170,6 +170,13 @@ Mass General,0.35,0.12,200
 <script>
 'use strict';
 
+// --- CSV injection guard ---
+function csvSafe(s) {
+  s = String(s);
+  if (/^[=+@\t\r]/.test(s)) return "'" + s;
+  return s;
+}
+
 /* ===== xoshiro128** seeded PRNG ===== */
 function xoshiro128ss(seed) {
   // Splitmix32 to initialize state from a single seed
@@ -797,7 +804,7 @@ function exportCSV() {
   lines.push('');
   lines.push('Site,Original_Effect,Noisy_Effect,Noise,SE,Epsilon,Std_Weight,DP_Weight');
   R.data.forEach(function(d, i) {
-    lines.push(d.site + ',' + d.effect.toFixed(4) + ',' + R.noisyEffects[i].toFixed(4) + ',' + R.noiseValues[i].toFixed(4) + ',' + d.se.toFixed(4) + ',' + R.siteEpsilons[i].toFixed(2) + ',' + (R.standard.weights[i]*100).toFixed(1) + ',' + (R.dp.weights[i]*100).toFixed(1));
+    lines.push(csvSafe(d.site) + ',' + d.effect.toFixed(4) + ',' + R.noisyEffects[i].toFixed(4) + ',' + R.noiseValues[i].toFixed(4) + ',' + d.se.toFixed(4) + ',' + R.siteEpsilons[i].toFixed(2) + ',' + (R.standard.weights[i]*100).toFixed(1) + ',' + (R.dp.weights[i]*100).toFixed(1));
   });
   lines.push('');
   lines.push('Total_Epsilon,' + R.totalEpsilon.toFixed(2));
