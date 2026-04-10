@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta property="og:title" content="Federated Privacy-Preserving Meta-Analysis">
+<meta property="og:description" content="Browser-based federated meta-analysis with differential privacy, secure aggregation, and precision-privacy tradeoff visualization.">
+<meta property="og:type" content="website">
+<title>Federated Privacy-Preserving Meta-Analysis</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0e17;--surface:rgba(20,28,50,0.7);--glass:rgba(30,42,70,0.55);
+  --border:rgba(100,140,255,0.15);--text:#e0e6f0;--text2:#8892a8;
+  --accent:#4e8cff;--accent2:#6c5ce7;--green:#00c853;--orange:#ff9100;
+  --red:#ff1744;--yellow:#ffd600;
+}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+h1,h2,h3{font-weight:600}
+.container{max-width:1400px;margin:0 auto;padding:20px}
+.header{text-align:center;padding:30px 0 20px;position:relative}
+.header h1{font-size:2rem;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.header .subtitle{color:var(--text2);margin-top:6px;font-size:0.95rem}
+.glass-panel{background:var(--glass);border:1px solid var(--border);border-radius:16px;padding:20px;backdrop-filter:blur(12px);margin-bottom:20px}
+.input-grid{display:grid;grid-template-columns:1fr 300px;gap:20px}
+@media(max-width:900px){.input-grid{grid-template-columns:1fr}}
+textarea{width:100%;height:200px;background:rgba(10,14,23,0.8);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:'Consolas','Courier New',monospace;font-size:0.85rem;padding:12px;resize:vertical}
+textarea:focus{outline:none;border-color:var(--accent)}
+.controls{display:flex;flex-direction:column;gap:14px}
+label{font-size:0.85rem;color:var(--text2);display:block;margin-bottom:4px}
+input[type="number"],input[type="text"]{background:rgba(10,14,23,0.8);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:8px 12px;width:100%;font-size:0.9rem}
+input:focus{outline:none;border-color:var(--accent)}
+.slider-group{position:relative}
+.slider-group input[type="range"]{width:100%;accent-color:var(--accent);cursor:pointer}
+.slider-value{position:absolute;right:0;top:0;font-size:0.85rem;color:var(--accent);font-weight:600}
+.btn{padding:10px 20px;border:none;border-radius:10px;font-size:0.95rem;font-weight:600;cursor:pointer;transition:all 0.2s}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 4px 20px rgba(78,140,255,0.3)}
+.btn-secondary{background:rgba(78,140,255,0.15);color:var(--accent);border:1px solid var(--border)}
+.btn-secondary:hover{background:rgba(78,140,255,0.25)}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);padding-bottom:0;margin-bottom:20px;flex-wrap:wrap}
+.tab{padding:10px 18px;border:none;background:transparent;color:var(--text2);font-size:0.9rem;cursor:pointer;border-radius:10px 10px 0 0;transition:all 0.2s;font-weight:500}
+.tab.active{background:var(--glass);color:var(--accent);border:1px solid var(--border);border-bottom:1px solid transparent;margin-bottom:-1px}
+.tab:hover:not(.active){color:var(--text)}
+.tab-content{display:none}
+.tab-content.active{display:block}
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:20px}
+.summary-card{background:rgba(10,14,23,0.5);border:1px solid var(--border);border-radius:12px;padding:16px;text-align:center}
+.summary-card .value{font-size:1.5rem;font-weight:700;color:var(--accent)}
+.summary-card .label{font-size:0.8rem;color:var(--text2);margin-top:4px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);font-size:0.85rem}
+th{color:var(--text2);font-weight:600;text-transform:uppercase;font-size:0.75rem;letter-spacing:0.5px}
+td{color:var(--text)}
+tr:hover td{background:rgba(78,140,255,0.05)}
+.svg-container{width:100%;overflow-x:auto}
+svg text{font-family:'Segoe UI',system-ui,sans-serif}
+.error-msg{color:var(--red);font-size:0.85rem;margin-top:6px;display:none}
+.privacy-warning{background:rgba(255,145,0,0.1);border:1px solid rgba(255,145,0,0.3);border-radius:10px;padding:12px;color:var(--orange);font-size:0.85rem;margin-top:10px;display:none}
+.privacy-blocked{background:rgba(255,23,68,0.1);border:1px solid rgba(255,23,68,0.3);color:var(--red)}
+.shares-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.share-card{background:rgba(10,14,23,0.5);border:1px solid var(--border);border-radius:10px;padding:14px;cursor:pointer;transition:all 0.2s}
+.share-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.share-card.expanded{border-color:var(--accent)}
+.share-card .site-name{font-weight:600;color:var(--accent);margin-bottom:6px}
+.share-card .original{font-size:0.85rem;color:var(--text2)}
+.share-details{margin-top:10px;font-size:0.8rem;display:none}
+.share-details.visible{display:block}
+.share-bar{display:flex;align-items:center;gap:8px;margin:4px 0}
+.share-bar .bar{height:6px;border-radius:3px;flex:1;position:relative}
+.share-bar .bar-fill{height:100%;border-radius:3px;transition:width 0.3s}
+.share-bar .share-label{font-size:0.75rem;color:var(--text2);min-width:70px}
+.share-bar .share-val{font-size:0.75rem;color:var(--text);min-width:60px;text-align:right}
+.export-row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+#results-section{display:none}
+.method-label{display:inline-block;padding:3px 10px;border-radius:6px;font-size:0.75rem;font-weight:600;margin-right:6px}
+.method-standard{background:rgba(0,200,83,0.15);color:var(--green)}
+.method-secure{background:rgba(78,140,255,0.15);color:var(--accent)}
+.method-dp{background:rgba(255,145,0,0.15);color:var(--orange)}
+.range-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>Federated Privacy-Preserving Meta-Analysis</h1>
+    <p class="subtitle">Differential Privacy + Secure Aggregation + Precision-Privacy Tradeoff</p>
+  </div>
+
+  <div class="glass-panel">
+    <div class="input-grid">
+      <div>
+        <label for="csv-input">Site-Level Data (CSV: Site, Effect, SE, N, [Epsilon])</label>
+        <textarea id="csv-input" placeholder="Site,Effect,SE,N
+Mass General,0.35,0.12,200
+..."></textarea>
+        <div class="error-msg" id="parse-error"></div>
+      </div>
+      <div class="controls">
+        <div class="btn-row">
+          <button class="btn btn-secondary" id="btn-demo">Load Demo Data</button>
+        </div>
+        <div class="slider-group">
+          <label>Global Epsilon (Privacy Budget)</label>
+          <span class="slider-value" id="epsilon-display">1.00</span>
+          <input type="range" id="epsilon-slider" min="-1" max="1" step="0.01" value="0">
+        </div>
+        <div class="range-row">
+          <div>
+            <label for="y-min">Y_min (outcome range)</label>
+            <input type="number" id="y-min" value="0" step="0.1">
+          </div>
+          <div>
+            <label for="y-max">Y_max (outcome range)</label>
+            <input type="number" id="y-max" value="10" step="0.1">
+          </div>
+        </div>
+        <div>
+          <label for="seed-input">Random Seed</label>
+          <input type="number" id="seed-input" value="42">
+        </div>
+        <button class="btn btn-primary" id="btn-analyze">Analyze</button>
+        <div class="privacy-warning" id="privacy-warning"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="results-section">
+    <div class="summary-grid" id="summary-cards"></div>
+
+    <div class="glass-panel">
+      <div class="tabs" id="tab-bar">
+        <button class="tab active" data-tab="forest">Comparison Forest</button>
+        <button class="tab" data-tab="curve">Precision-Privacy Curve</button>
+        <button class="tab" data-tab="gauge">Privacy Budget Gauge</button>
+        <button class="tab" data-tab="secure">Secure Aggregation Demo</button>
+        <button class="tab" data-tab="details">Site-Level Details</button>
+      </div>
+
+      <div class="tab-content active" id="tab-forest">
+        <div class="svg-container" id="forest-container"></div>
+      </div>
+      <div class="tab-content" id="tab-curve">
+        <div class="svg-container" id="curve-container"></div>
+      </div>
+      <div class="tab-content" id="tab-gauge">
+        <div class="svg-container" id="gauge-container"></div>
+      </div>
+      <div class="tab-content" id="tab-secure">
+        <div id="secure-container"></div>
+      </div>
+      <div class="tab-content" id="tab-details">
+        <div id="details-container"></div>
+      </div>
+    </div>
+
+    <div class="glass-panel">
+      <h3 style="margin-bottom:14px;font-size:1rem">Summary Comparison</h3>
+      <div id="summary-table-container"></div>
+      <div class="export-row">
+        <button class="btn btn-secondary" id="btn-export-csv">Export CSV</button>
+        <button class="btn btn-secondary" id="btn-export-svg">Export Forest SVG</button>
+        <button class="btn btn-secondary" id="btn-reset-budget">Reset Privacy Budget</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ===== xoshiro128** seeded PRNG ===== */
+function xoshiro128ss(seed) {
+  // Splitmix32 to initialize state from a single seed
+  function splitmix32(a) {
+    return function() {
+      a |= 0; a = a + 0x9e3779b9 | 0;
+      var t = a ^ a >>> 16; t = Math.imul(t, 0x21f0aaad);
+      t = t ^ t >>> 15; t = Math.imul(t, 0x735a2d97);
+      return (t ^ t >>> 15) >>> 0;
+    };
+  }
+  var sm = splitmix32(seed);
+  var s0 = sm(), s1 = sm(), s2 = sm(), s3 = sm();
+
+  return function() {
+    var result = Math.imul(s1 * 5, 7) >>> 0;
+    result = (result << 7 | result >>> 25) * 9 >>> 0;
+    var t = s1 << 9;
+    s2 ^= s0; s3 ^= s1; s1 ^= s2; s0 ^= s3;
+    s2 ^= t;
+    s3 = (s3 << 11 | s3 >>> 21);
+    return result / 4294967296;
+  };
+}
+
+/* ===== Laplace noise from uniform ===== */
+function laplace(rng, b) {
+  var u = rng() - 0.5;
+  // Clamp to avoid ln(0)
+  var absU = Math.abs(u);
+  if (absU > 0.49999999) absU = 0.49999999;
+  return -b * Math.sign(u) * Math.log(1 - 2 * absU);
+}
+
+/* ===== Standard DerSimonian-Laird RE MA ===== */
+function dlMeta(effects, ses) {
+  var k = effects.length;
+  if (k === 0) return null;
+  if (k === 1) {
+    return {
+      pooled: effects[0], se: ses[0],
+      ci_lo: effects[0] - 1.96 * ses[0],
+      ci_hi: effects[0] + 1.96 * ses[0],
+      tau2: 0, I2: 0, Q: 0, weights: [1]
+    };
+  }
+  var wi = ses.map(function(s){ return 1 / (s * s); });
+  var sumW = wi.reduce(function(a,b){ return a+b; }, 0);
+  var muFE = wi.reduce(function(a,w,i){ return a + w * effects[i]; }, 0) / sumW;
+  var Q = wi.reduce(function(a,w,i){ return a + w * Math.pow(effects[i] - muFE, 2); }, 0);
+  var sumW2 = wi.reduce(function(a,w){ return a + w*w; }, 0);
+  var C = sumW - sumW2 / sumW;
+  var tau2 = Math.max(0, (Q - (k - 1)) / C);
+  var wiStar = ses.map(function(s){ return 1 / (s * s + tau2); });
+  var sumWStar = wiStar.reduce(function(a,b){ return a+b; }, 0);
+  var pooled = wiStar.reduce(function(a,w,i){ return a + w * effects[i]; }, 0) / sumWStar;
+  var sePo = Math.sqrt(1 / sumWStar);
+  var I2 = Q > (k-1) ? ((Q - (k-1)) / Q) * 100 : 0;
+  var wNorm = wiStar.map(function(w){ return w / sumWStar; });
+  return {
+    pooled: pooled, se: sePo,
+    ci_lo: pooled - 1.96 * sePo,
+    ci_hi: pooled + 1.96 * sePo,
+    tau2: tau2, I2: I2, Q: Q, weights: wNorm
+  };
+}
+
+/* ===== State ===== */
+var state = {
+  totalEpsilon: 0,
+  analysisCount: 0,
+  lastResults: null,
+  lastData: null,
+  secureShares: null
+};
+
+/* ===== Parse CSV ===== */
+function parseCSV(text) {
+  var lines = text.trim().split(/\r?\n/).filter(function(l){ return l.trim().length > 0; });
+  if (lines.length < 2) throw new Error('Need header + at least 1 data row');
+  var header = lines[0].split(',').map(function(h){ return h.trim().toLowerCase(); });
+  var iSite = header.indexOf('site');
+  var iEffect = header.indexOf('effect');
+  var iSE = header.indexOf('se');
+  var iN = header.indexOf('n');
+  var iEps = header.indexOf('epsilon');
+  if (iEffect < 0 || iSE < 0) throw new Error('CSV must have Effect and SE columns');
+  var data = [];
+  for (var r = 1; r < lines.length; r++) {
+    var cols = [];
+    var line = lines[r];
+    var inQuote = false, cur = '';
+    for (var c = 0; c < line.length; c++) {
+      var ch = line[c];
+      if (ch === '"') { inQuote = !inQuote; }
+      else if (ch === ',' && !inQuote) { cols.push(cur.trim()); cur = ''; }
+      else { cur += ch; }
+    }
+    cols.push(cur.trim());
+    var eff = parseFloat(cols[iEffect]);
+    var se = parseFloat(cols[iSE]);
+    if (!isFinite(eff) || !isFinite(se) || se <= 0) continue;
+    var n = iN >= 0 ? parseInt(cols[iN], 10) : 100;
+    if (!isFinite(n) || n < 1) n = 100;
+    var eps = iEps >= 0 ? parseFloat(cols[iEps]) : null;
+    if (eps !== null && (!isFinite(eps) || eps <= 0)) eps = null;
+    data.push({
+      site: iSite >= 0 ? cols[iSite] : ('Site ' + r),
+      effect: eff, se: se, n: n,
+      epsilon: eps
+    });
+  }
+  if (data.length === 0) throw new Error('No valid data rows parsed');
+  return data;
+}
+
+/* ===== Demo data ===== */
+var DEMO_CSV = 'Site,Effect,SE,N\nMass General,0.35,0.12,200\nMayo Clinic,0.42,0.10,300\nCleveland Clinic,0.28,0.14,150\nJohns Hopkins,0.38,0.11,250\nUCSF,0.31,0.13,180\nUCLA,0.45,0.09,320\nDuke,0.33,0.12,210\nStanford,0.40,0.10,280';
+
+/* ===== Get epsilon (log-scale slider) ===== */
+function getEpsilon() {
+  var v = parseFloat(document.getElementById('epsilon-slider').value);
+  // Map [-1, 1] to [0.1, 10] logarithmically
+  return Math.pow(10, v);
+}
+
+function updateEpsilonDisplay() {
+  document.getElementById('epsilon-display').textContent = getEpsilon().toFixed(2);
+}
+
+/* ===== Main analysis ===== */
+function runAnalysis() {
+  var errEl = document.getElementById('parse-error');
+  var warnEl = document.getElementById('privacy-warning');
+  errEl.style.display = 'none';
+  warnEl.style.display = 'none';
+
+  // Check budget
+  if (state.totalEpsilon >= 10) {
+    warnEl.textContent = 'Privacy budget exhausted (total epsilon >= 10). Reset budget to continue.';
+    warnEl.style.display = 'block';
+    warnEl.className = 'privacy-warning privacy-blocked';
+    return;
+  }
+
+  var csv = document.getElementById('csv-input').value;
+  if (!csv.trim()) { errEl.textContent = 'Please enter CSV data'; errEl.style.display = 'block'; return; }
+
+  var data;
+  try { data = parseCSV(csv); } catch(e) { errEl.textContent = e.message; errEl.style.display = 'block'; return; }
+
+  var globalEps = getEpsilon();
+  var yMin = parseFloat(document.getElementById('y-min').value);
+  var yMax = parseFloat(document.getElementById('y-max').value);
+  if (!isFinite(yMin) || !isFinite(yMax) || yMin >= yMax) { yMin = 0; yMax = 1; }
+  var seed = parseInt(document.getElementById('seed-input').value, 10);
+  if (!isFinite(seed)) seed = 42;
+
+  var rng = xoshiro128ss(seed);
+  var outcomeRange = yMax - yMin;
+
+  // --- Standard MA ---
+  var effects = data.map(function(d){ return d.effect; });
+  var ses = data.map(function(d){ return d.se; });
+  var standard = dlMeta(effects, ses);
+
+  // --- Secure Aggregation (identical result) ---
+  // Simulate shares
+  var k = data.length;
+  var shares = []; // shares[i][j] = share from site i sent to site j
+  for (var i = 0; i < k; i++) {
+    shares[i] = [];
+    var sum = 0;
+    for (var j = 0; j < k; j++) {
+      if (j !== k - 1 || j === i) {
+        if (j === i) continue;
+        shares[i][j] = (rng() - 0.5) * 10; // random share
+        sum += shares[i][j];
+      } else {
+        shares[i][j] = (rng() - 0.5) * 10;
+        sum += shares[i][j];
+      }
+    }
+    shares[i][i] = data[i].effect - sum;
+  }
+  // Verify: sum of shares[i] = data[i].effect
+  // Aggregator reconstructs using shares — result is identical to standard
+  var secureAgg = dlMeta(effects, ses); // Exactly same — secure agg adds NO noise
+  state.secureShares = shares;
+
+  // --- Differential Privacy ---
+  var noisyEffects = [];
+  var noiseValues = [];
+  var siteEpsilons = [];
+  for (var i = 0; i < k; i++) {
+    var eps_i = data[i].epsilon !== null ? data[i].epsilon : globalEps;
+    siteEpsilons.push(eps_i);
+    var sensitivity = outcomeRange / data[i].n;
+    var b = sensitivity / eps_i;
+    var noise = laplace(rng, b);
+    noiseValues.push(noise);
+    noisyEffects.push(data[i].effect + noise);
+  }
+  var dpResult = dlMeta(noisyEffects, ses);
+
+  // --- Update privacy budget ---
+  var epsUsed = globalEps; // Use global epsilon for budget tracking
+  state.totalEpsilon += epsUsed;
+  state.analysisCount++;
+
+  // Privacy warning
+  if (state.totalEpsilon > 5 && state.totalEpsilon < 10) {
+    warnEl.textContent = 'Warning: Moderate privacy risk. Total epsilon spent: ' + state.totalEpsilon.toFixed(2);
+    warnEl.style.display = 'block';
+    warnEl.className = 'privacy-warning';
+  } else if (state.totalEpsilon >= 10) {
+    warnEl.textContent = 'Privacy budget exhausted! Total epsilon: ' + state.totalEpsilon.toFixed(2) + '. Reset to continue.';
+    warnEl.style.display = 'block';
+    warnEl.className = 'privacy-warning privacy-blocked';
+  }
+
+  // --- Precision-Privacy Curve ---
+  var curveRng = xoshiro128ss(seed);
+  var curvePoints = [];
+  for (var p = 0; p < 50; p++) {
+    var epsVal = Math.pow(10, -1 + p * 2 / 49); // 0.1 to 10
+    var cRng = xoshiro128ss(seed); // Fresh RNG per epsilon for consistency
+    var cEffects = [];
+    for (var i = 0; i < k; i++) {
+      var sens = outcomeRange / data[i].n;
+      var cb = sens / epsVal;
+      var cNoise = laplace(cRng, cb);
+      cEffects.push(data[i].effect + cNoise);
+    }
+    var cResult = dlMeta(cEffects, ses);
+    curvePoints.push({
+      epsilon: epsVal,
+      seRatio: cResult.se / standard.se,
+      ciRatio: (cResult.ci_hi - cResult.ci_lo) / (standard.ci_hi - standard.ci_lo)
+    });
+  }
+
+  var results = {
+    data: data,
+    standard: standard,
+    secureAgg: secureAgg,
+    dp: dpResult,
+    noisyEffects: noisyEffects,
+    noiseValues: noiseValues,
+    siteEpsilons: siteEpsilons,
+    globalEps: globalEps,
+    curvePoints: curvePoints,
+    seRatio: dpResult.se / standard.se,
+    ciRatio: (dpResult.ci_hi - dpResult.ci_lo) / (standard.ci_hi - standard.ci_lo),
+    totalEpsilon: state.totalEpsilon,
+    analysisCount: state.analysisCount,
+    shares: shares
+  };
+  state.lastResults = results;
+  state.lastData = data;
+
+  renderResults(results);
+  document.getElementById('results-section').style.display = 'block';
+}
+
+/* ===== Render all results ===== */
+function renderResults(R) {
+  renderSummaryCards(R);
+  renderForest(R);
+  renderCurve(R);
+  renderGauge(R);
+  renderSecureDemo(R);
+  renderDetails(R);
+  renderSummaryTable(R);
+}
+
+/* ===== Summary cards ===== */
+function renderSummaryCards(R) {
+  var html = '';
+  html += card(R.standard.pooled.toFixed(4), 'Standard Pooled');
+  html += card(R.dp.pooled.toFixed(4), 'DP Pooled');
+  html += card((R.seRatio * 100 - 100).toFixed(1) + '%', 'Precision Loss');
+  html += card(R.totalEpsilon.toFixed(2), 'Total Epsilon Spent');
+  html += card(R.data.length.toString(), 'Sites');
+  html += card(R.data.reduce(function(a,d){ return a+d.n; },0).toString(), 'Total N');
+  document.getElementById('summary-cards').innerHTML = html;
+}
+function card(val, label) {
+  return '<div class="summary-card"><div class="value">' + val + '</div><div class="label">' + label + '</div></div>';
+}
+
+/* ===== Forest plot ===== */
+function renderForest(R) {
+  var data = R.data;
+  var k = data.length;
+  var rowH = 28, headerH = 40, gapH = 15;
+  var methods = [
+    { name: 'Standard MA', result: R.standard, color: '#00c853', noisyEffects: null },
+    { name: 'Secure Aggregation', result: R.secureAgg, color: '#4e8cff', noisyEffects: null },
+    { name: 'Differentially Private', result: R.dp, color: '#ff9100', noisyEffects: R.noisyEffects }
+  ];
+  var sectionH = headerH + k * rowH + 50; // 50 for diamond
+  var totalH = methods.length * sectionH + 40;
+  var W = 900, padL = 180, padR = 120, plotW = W - padL - padR;
+
+  // Find global range
+  var allVals = [];
+  data.forEach(function(d){ allVals.push(d.effect - 1.96*d.se, d.effect + 1.96*d.se); });
+  R.noisyEffects.forEach(function(e,i){ allVals.push(e - 1.96*data[i].se, e + 1.96*data[i].se); });
+  methods.forEach(function(m){ allVals.push(m.result.ci_lo, m.result.ci_hi); });
+  var xMin = Math.min.apply(null, allVals) - 0.05;
+  var xMax = Math.max.apply(null, allVals) + 0.05;
+  function xScale(v) { return padL + (v - xMin) / (xMax - xMin) * plotW; }
+
+  var svg = '<svg id="forest-svg" width="' + W + '" height="' + totalH + '" xmlns="http://www.w3.org/2000/svg">';
+  svg += '<rect width="' + W + '" height="' + totalH + '" fill="#0a0e17"/>';
+
+  methods.forEach(function(m, mi) {
+    var yOff = mi * sectionH;
+    // Section header
+    svg += '<text x="' + padL + '" y="' + (yOff + 20) + '" fill="' + m.color + '" font-size="13" font-weight="600">' + m.name + '</text>';
+
+    // Null line
+    var nullX = xScale(0);
+    svg += '<line x1="' + nullX + '" y1="' + (yOff + headerH - 5) + '" x2="' + nullX + '" y2="' + (yOff + headerH + k * rowH + 5) + '" stroke="rgba(255,255,255,0.1)" stroke-dasharray="4,4"/>';
+
+    // Per-site rows
+    for (var i = 0; i < k; i++) {
+      var y = yOff + headerH + i * rowH + rowH / 2;
+      var eff = m.noisyEffects ? m.noisyEffects[i] : data[i].effect;
+      var se = data[i].se;
+      var lo = eff - 1.96 * se, hi = eff + 1.96 * se;
+      // Site label
+      svg += '<text x="' + (padL - 10) + '" y="' + (y + 4) + '" fill="#8892a8" font-size="11" text-anchor="end">' + data[i].site + '</text>';
+      // CI line
+      svg += '<line x1="' + xScale(lo) + '" y1="' + y + '" x2="' + xScale(hi) + '" y2="' + y + '" stroke="' + m.color + '" stroke-width="1.5" opacity="0.7"/>';
+      // Point estimate (size by weight)
+      var wt = m.result.weights[i];
+      var r = Math.max(3, Math.min(8, wt * k * 5));
+      svg += '<circle cx="' + xScale(eff) + '" cy="' + y + '" r="' + r + '" fill="' + m.color + '"/>';
+      // Value label
+      svg += '<text x="' + (W - padR + 10) + '" y="' + (y + 4) + '" fill="#8892a8" font-size="10">' + eff.toFixed(3) + ' [' + lo.toFixed(2) + ', ' + hi.toFixed(2) + ']</text>';
+    }
+
+    // Pooled diamond
+    var dy = yOff + headerH + k * rowH + 25;
+    var res = m.result;
+    var dCx = xScale(res.pooled), dL = xScale(res.ci_lo), dR = xScale(res.ci_hi);
+    var dH = 8;
+    svg += '<polygon points="' + dL + ',' + dy + ' ' + dCx + ',' + (dy - dH) + ' ' + dR + ',' + dy + ' ' + dCx + ',' + (dy + dH) + '" fill="' + m.color + '" opacity="0.9"/>';
+    svg += '<text x="' + (padL - 10) + '" y="' + (dy + 4) + '" fill="' + m.color + '" font-size="11" font-weight="600" text-anchor="end">Pooled</text>';
+    svg += '<text x="' + (W - padR + 10) + '" y="' + (dy + 4) + '" fill="' + m.color + '" font-size="10" font-weight="600">' + res.pooled.toFixed(4) + ' [' + res.ci_lo.toFixed(3) + ', ' + res.ci_hi.toFixed(3) + ']</text>';
+  });
+
+  // X axis at bottom
+  var axisY = totalH - 10;
+  svg += '<line x1="' + padL + '" y1="' + axisY + '" x2="' + (W - padR) + '" y2="' + axisY + '" stroke="rgba(255,255,255,0.2)"/>';
+  var ticks = 7;
+  for (var t = 0; t <= ticks; t++) {
+    var v = xMin + t * (xMax - xMin) / ticks;
+    var tx = xScale(v);
+    svg += '<line x1="' + tx + '" y1="' + axisY + '" x2="' + tx + '" y2="' + (axisY - 4) + '" stroke="rgba(255,255,255,0.2)"/>';
+    svg += '<text x="' + tx + '" y="' + (axisY + 14) + '" fill="#8892a8" font-size="9" text-anchor="middle">' + v.toFixed(2) + '</text>';
+  }
+
+  svg += '</svg>';
+  document.getElementById('forest-container').innerHTML = svg;
+}
+
+/* ===== Precision-Privacy Curve ===== */
+function renderCurve(R) {
+  var pts = R.curvePoints;
+  var W = 700, H = 400, padL = 70, padR = 40, padT = 40, padB = 50;
+  var plotW = W - padL - padR, plotH = H - padT - padB;
+
+  var maxY = Math.max.apply(null, pts.map(function(p){ return p.seRatio; }));
+  maxY = Math.max(maxY, 2) * 1.1;
+
+  function xScale(eps) { return padL + (Math.log10(eps) - Math.log10(0.1)) / (Math.log10(10) - Math.log10(0.1)) * plotW; }
+  function yScale(v) { return padT + (1 - (v - 1) / (maxY - 1)) * plotH; }
+
+  var svg = '<svg id="curve-svg" width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg">';
+  svg += '<rect width="' + W + '" height="' + H + '" fill="#0a0e17"/>';
+
+  // Grid
+  svg += '<line x1="' + padL + '" y1="' + yScale(1) + '" x2="' + (W-padR) + '" y2="' + yScale(1) + '" stroke="rgba(0,200,83,0.3)" stroke-dasharray="6,3"/>';
+  svg += '<text x="' + (W-padR+5) + '" y="' + (yScale(1)+4) + '" fill="#00c853" font-size="10">No loss</text>';
+
+  // Current epsilon line
+  var curX = xScale(R.globalEps);
+  svg += '<line x1="' + curX + '" y1="' + padT + '" x2="' + curX + '" y2="' + (H-padB) + '" stroke="rgba(255,145,0,0.5)" stroke-dasharray="4,4"/>';
+
+  // Curve
+  var path = 'M';
+  pts.forEach(function(p, i) {
+    var x = xScale(p.epsilon), y = yScale(p.seRatio);
+    y = Math.max(padT, Math.min(H - padB, y));
+    path += (i === 0 ? '' : ' L') + x.toFixed(1) + ',' + y.toFixed(1);
+  });
+  svg += '<path d="' + path + '" fill="none" stroke="#ff9100" stroke-width="2.5"/>';
+
+  // Current point
+  var curPt = null;
+  var minDist = Infinity;
+  pts.forEach(function(p) {
+    var d = Math.abs(Math.log10(p.epsilon) - Math.log10(R.globalEps));
+    if (d < minDist) { minDist = d; curPt = p; }
+  });
+  if (curPt) {
+    var cx = xScale(curPt.epsilon), cy = yScale(curPt.seRatio);
+    cy = Math.max(padT, Math.min(H - padB, cy));
+    svg += '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#ff9100" stroke="#fff" stroke-width="2"/>';
+    var precLoss = ((curPt.seRatio - 1) * 100).toFixed(1);
+    svg += '<text x="' + (cx + 12) + '" y="' + (cy - 8) + '" fill="#ff9100" font-size="11" font-weight="600">epsilon=' + R.globalEps.toFixed(2) + ', loss=' + precLoss + '%</text>';
+  }
+
+  // Axes
+  svg += '<text x="' + (W/2) + '" y="' + (H - 5) + '" fill="#8892a8" font-size="12" text-anchor="middle">Epsilon (log scale)</text>';
+  svg += '<text x="15" y="' + (H/2) + '" fill="#8892a8" font-size="12" text-anchor="middle" transform="rotate(-90,15,' + (H/2) + ')">SE Ratio (DP / Standard)</text>';
+
+  // X ticks
+  [0.1, 0.2, 0.5, 1, 2, 5, 10].forEach(function(v) {
+    var x = xScale(v);
+    svg += '<line x1="' + x + '" y1="' + (H-padB) + '" x2="' + x + '" y2="' + (H-padB+5) + '" stroke="rgba(255,255,255,0.2)"/>';
+    svg += '<text x="' + x + '" y="' + (H-padB+18) + '" fill="#8892a8" font-size="10" text-anchor="middle">' + v + '</text>';
+  });
+  // Y ticks
+  var yStep = maxY > 5 ? 2 : (maxY > 2 ? 0.5 : 0.2);
+  for (var yv = 1; yv <= maxY; yv += yStep) {
+    var yy = yScale(yv);
+    svg += '<line x1="' + (padL-5) + '" y1="' + yy + '" x2="' + padL + '" y2="' + yy + '" stroke="rgba(255,255,255,0.2)"/>';
+    svg += '<text x="' + (padL-10) + '" y="' + (yy+4) + '" fill="#8892a8" font-size="10" text-anchor="end">' + yv.toFixed(1) + '</text>';
+  }
+  svg += '<line x1="' + padL + '" y1="' + padT + '" x2="' + padL + '" y2="' + (H-padB) + '" stroke="rgba(255,255,255,0.15)"/>';
+  svg += '<line x1="' + padL + '" y1="' + (H-padB) + '" x2="' + (W-padR) + '" y2="' + (H-padB) + '" stroke="rgba(255,255,255,0.15)"/>';
+
+  svg += '</svg>';
+  document.getElementById('curve-container').innerHTML = svg;
+}
+
+/* ===== Privacy Budget Gauge ===== */
+function renderGauge(R) {
+  var W = 400, H = 300, cx = W/2, cy = H/2 + 30, radius = 110;
+  var total = R.totalEpsilon;
+  var maxBudget = 10;
+  var frac = Math.min(total / maxBudget, 1);
+  var startAngle = Math.PI * 0.8;
+  var endAngle = Math.PI * 2.2;
+  var range = endAngle - startAngle;
+
+  function angleToXY(angle, r) {
+    return { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) };
+  }
+
+  var svg = '<svg id="gauge-svg" width="' + W + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg">';
+  svg += '<rect width="' + W + '" height="' + H + '" fill="#0a0e17"/>';
+
+  // Background arc
+  var segments = [
+    { frac: 0.3, color: 'rgba(0,200,83,0.2)' },
+    { frac: 0.2, color: 'rgba(255,214,0,0.2)' },
+    { frac: 0.3, color: 'rgba(255,145,0,0.2)' },
+    { frac: 0.2, color: 'rgba(255,23,68,0.2)' }
+  ];
+  var cumFrac = 0;
+  segments.forEach(function(seg) {
+    var a1 = startAngle + cumFrac * range;
+    var a2 = startAngle + (cumFrac + seg.frac) * range;
+    var p1 = angleToXY(a1, radius);
+    var p2 = angleToXY(a2, radius);
+    var largeArc = (a2 - a1) > Math.PI ? 1 : 0;
+    svg += '<path d="M ' + p1.x + ' ' + p1.y + ' A ' + radius + ' ' + radius + ' 0 ' + largeArc + ' 1 ' + p2.x + ' ' + p2.y + '" fill="none" stroke="' + seg.color + '" stroke-width="20" stroke-linecap="round"/>';
+    cumFrac += seg.frac;
+  });
+
+  // Value arc
+  if (frac > 0) {
+    var valAngle = startAngle + frac * range;
+    var vp1 = angleToXY(startAngle, radius);
+    var vp2 = angleToXY(valAngle, radius);
+    var valColor = frac <= 0.3 ? '#00c853' : frac <= 0.5 ? '#ffd600' : frac <= 0.8 ? '#ff9100' : '#ff1744';
+    var largeArc = (valAngle - startAngle) > Math.PI ? 1 : 0;
+    svg += '<path d="M ' + vp1.x + ' ' + vp1.y + ' A ' + radius + ' ' + radius + ' 0 ' + largeArc + ' 1 ' + vp2.x + ' ' + vp2.y + '" fill="none" stroke="' + valColor + '" stroke-width="20" stroke-linecap="round"/>';
+    // Needle dot
+    svg += '<circle cx="' + vp2.x + '" cy="' + vp2.y + '" r="6" fill="#fff"/>';
+  }
+
+  // Labels
+  svg += '<text x="' + cx + '" y="' + (cy - 15) + '" fill="#e0e6f0" font-size="28" font-weight="700" text-anchor="middle">' + total.toFixed(2) + '</text>';
+  svg += '<text x="' + cx + '" y="' + (cy + 8) + '" fill="#8892a8" font-size="13" text-anchor="middle">Total Epsilon</text>';
+  svg += '<text x="' + cx + '" y="' + (cy + 30) + '" fill="#8892a8" font-size="11" text-anchor="middle">Analyses: ' + R.analysisCount + '</text>';
+
+  // Zone labels
+  var zones = [
+    { pos: 0.15, label: 'Safe', color: '#00c853' },
+    { pos: 0.4, label: 'Caution', color: '#ffd600' },
+    { pos: 0.65, label: 'Risk', color: '#ff9100' },
+    { pos: 0.9, label: 'Danger', color: '#ff1744' }
+  ];
+  zones.forEach(function(z) {
+    var a = startAngle + z.pos * range;
+    var p = angleToXY(a, radius + 25);
+    svg += '<text x="' + p.x + '" y="' + p.y + '" fill="' + z.color + '" font-size="9" text-anchor="middle">' + z.label + '</text>';
+  });
+
+  // Scale numbers
+  [0, 3, 5, 8, 10].forEach(function(v) {
+    var a = startAngle + (v / maxBudget) * range;
+    var p = angleToXY(a, radius - 20);
+    svg += '<text x="' + p.x + '" y="' + p.y + '" fill="#8892a8" font-size="9" text-anchor="middle">' + v + '</text>';
+  });
+
+  svg += '</svg>';
+  document.getElementById('gauge-container').innerHTML = svg;
+}
+
+/* ===== Secure Aggregation Demo ===== */
+function renderSecureDemo(R) {
+  var data = R.data;
+  var shares = R.shares;
+  var k = data.length;
+
+  var html = '<p style="color:var(--text2);font-size:0.85rem;margin-bottom:16px">Each site splits its effect into ' + k + ' secret shares. Click a site to see how its value is distributed. The sum of all shares equals the original effect exactly.</p>';
+  html += '<div class="shares-grid">';
+
+  for (var i = 0; i < k; i++) {
+    var sumCheck = 0;
+    for (var j = 0; j < k; j++) sumCheck += shares[i][j];
+    html += '<div class="share-card" data-site="' + i + '" onclick="toggleShares(' + i + ')">';
+    html += '<div class="site-name">' + data[i].site + '</div>';
+    html += '<div class="original">Original: ' + data[i].effect.toFixed(4) + '</div>';
+    html += '<div class="original" style="margin-top:2px">Sum of shares: ' + sumCheck.toFixed(4) + '</div>';
+    html += '<div class="share-details" id="shares-' + i + '">';
+
+    // Find range for bar display
+    var sVals = [];
+    for (var j = 0; j < k; j++) sVals.push(shares[i][j]);
+    var sMin = Math.min.apply(null, sVals);
+    var sMax = Math.max.apply(null, sVals);
+    var sRange = Math.max(Math.abs(sMin), Math.abs(sMax));
+    if (sRange === 0) sRange = 1;
+
+    for (var j = 0; j < k; j++) {
+      var pct = Math.abs(shares[i][j]) / sRange * 50;
+      var col = shares[i][j] >= 0 ? 'var(--accent)' : 'var(--orange)';
+      var leftPct = shares[i][j] >= 0 ? 50 : 50 - pct;
+      html += '<div class="share-bar">';
+      html += '<span class="share-label">' + (j === i ? 'Self' : 'To ' + (j+1)) + '</span>';
+      html += '<div class="bar" style="background:rgba(255,255,255,0.05)">';
+      html += '<div class="bar-fill" style="background:' + col + ';width:' + pct + '%;margin-left:' + leftPct + '%;opacity:0.7"></div>';
+      html += '</div>';
+      html += '<span class="share-val">' + shares[i][j].toFixed(3) + '</span>';
+      html += '</div>';
+    }
+    html += '</div></div>';
+  }
+  html += '</div>';
+  document.getElementById('secure-container').innerHTML = html;
+}
+
+function toggleShares(idx) {
+  var el = document.getElementById('shares-' + idx);
+  var card = el.parentElement;
+  var vis = el.classList.contains('visible');
+  el.classList.toggle('visible');
+  card.classList.toggle('expanded');
+}
+
+/* ===== Site-Level Details ===== */
+function renderDetails(R) {
+  var data = R.data;
+  var html = '<table><thead><tr><th>Site</th><th>Original Effect</th><th>Noisy Effect</th><th>Noise Added</th><th>SE</th><th>Epsilon</th><th>Std Weight</th><th>DP Weight</th></tr></thead><tbody>';
+  for (var i = 0; i < data.length; i++) {
+    html += '<tr>';
+    html += '<td>' + data[i].site + '</td>';
+    html += '<td>' + data[i].effect.toFixed(4) + '</td>';
+    html += '<td>' + R.noisyEffects[i].toFixed(4) + '</td>';
+    html += '<td style="color:' + (Math.abs(R.noiseValues[i]) > 0.01 ? 'var(--orange)' : 'var(--green)') + '">' + R.noiseValues[i].toFixed(4) + '</td>';
+    html += '<td>' + data[i].se.toFixed(4) + '</td>';
+    html += '<td>' + R.siteEpsilons[i].toFixed(2) + '</td>';
+    html += '<td>' + (R.standard.weights[i] * 100).toFixed(1) + '%</td>';
+    html += '<td>' + (R.dp.weights[i] * 100).toFixed(1) + '%</td>';
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  document.getElementById('details-container').innerHTML = html;
+}
+
+/* ===== Summary Table ===== */
+function renderSummaryTable(R) {
+  var s = R.standard, sa = R.secureAgg, dp = R.dp;
+  var html = '<table id="summary-table"><thead><tr><th>Metric</th>';
+  html += '<th><span class="method-label method-standard">Standard MA</span></th>';
+  html += '<th><span class="method-label method-secure">Secure Aggregation</span></th>';
+  html += '<th><span class="method-label method-dp">Differentially Private</span></th>';
+  html += '</tr></thead><tbody>';
+  html += row('Pooled Effect', s.pooled.toFixed(4), sa.pooled.toFixed(4), dp.pooled.toFixed(4));
+  html += row('SE', s.se.toFixed(4), sa.se.toFixed(4), dp.se.toFixed(4));
+  html += row('95% CI', '[' + s.ci_lo.toFixed(3) + ', ' + s.ci_hi.toFixed(3) + ']',
+    '[' + sa.ci_lo.toFixed(3) + ', ' + sa.ci_hi.toFixed(3) + ']',
+    '[' + dp.ci_lo.toFixed(3) + ', ' + dp.ci_hi.toFixed(3) + ']');
+  html += row('CI Width', (s.ci_hi - s.ci_lo).toFixed(4), (sa.ci_hi - sa.ci_lo).toFixed(4), (dp.ci_hi - dp.ci_lo).toFixed(4));
+  html += row('SE Ratio vs Standard', '1.000', (sa.se / s.se).toFixed(4), R.seRatio.toFixed(4));
+  html += row('CI Width Ratio', '1.000', ((sa.ci_hi - sa.ci_lo) / (s.ci_hi - s.ci_lo)).toFixed(4), R.ciRatio.toFixed(4));
+  html += row('Tau\u00B2', s.tau2.toFixed(4), sa.tau2.toFixed(4), dp.tau2.toFixed(4));
+  html += row('I\u00B2', s.I2.toFixed(1) + '%', sa.I2.toFixed(1) + '%', dp.I2.toFixed(1) + '%');
+  html += row('Total Epsilon Spent', '-', '-', R.totalEpsilon.toFixed(2));
+  html += row('Analyses Performed', '-', '-', R.analysisCount.toString());
+  html += '</tbody></table>';
+  document.getElementById('summary-table-container').innerHTML = html;
+}
+function row(label, v1, v2, v3) {
+  return '<tr><td style="font-weight:600">' + label + '</td><td>' + v1 + '</td><td>' + v2 + '</td><td>' + v3 + '</td></tr>';
+}
+
+/* ===== Export ===== */
+function exportCSV() {
+  if (!state.lastResults) return;
+  var R = state.lastResults;
+  var lines = ['Method,Pooled,SE,CI_Lo,CI_Hi,Tau2,I2,SE_Ratio,CI_Ratio'];
+  var s = R.standard, sa = R.secureAgg, dp = R.dp;
+  lines.push('Standard,' + s.pooled.toFixed(4) + ',' + s.se.toFixed(4) + ',' + s.ci_lo.toFixed(4) + ',' + s.ci_hi.toFixed(4) + ',' + s.tau2.toFixed(4) + ',' + s.I2.toFixed(1) + ',1.000,1.000');
+  lines.push('SecureAgg,' + sa.pooled.toFixed(4) + ',' + sa.se.toFixed(4) + ',' + sa.ci_lo.toFixed(4) + ',' + sa.ci_hi.toFixed(4) + ',' + sa.tau2.toFixed(4) + ',' + sa.I2.toFixed(1) + ',' + (sa.se/s.se).toFixed(4) + ',' + ((sa.ci_hi-sa.ci_lo)/(s.ci_hi-s.ci_lo)).toFixed(4));
+  lines.push('DP,' + dp.pooled.toFixed(4) + ',' + dp.se.toFixed(4) + ',' + dp.ci_lo.toFixed(4) + ',' + dp.ci_hi.toFixed(4) + ',' + dp.tau2.toFixed(4) + ',' + dp.I2.toFixed(1) + ',' + R.seRatio.toFixed(4) + ',' + R.ciRatio.toFixed(4));
+  lines.push('');
+  lines.push('Site,Original_Effect,Noisy_Effect,Noise,SE,Epsilon,Std_Weight,DP_Weight');
+  R.data.forEach(function(d, i) {
+    lines.push(d.site + ',' + d.effect.toFixed(4) + ',' + R.noisyEffects[i].toFixed(4) + ',' + R.noiseValues[i].toFixed(4) + ',' + d.se.toFixed(4) + ',' + R.siteEpsilons[i].toFixed(2) + ',' + (R.standard.weights[i]*100).toFixed(1) + ',' + (R.dp.weights[i]*100).toFixed(1));
+  });
+  lines.push('');
+  lines.push('Total_Epsilon,' + R.totalEpsilon.toFixed(2));
+  lines.push('Analyses,' + R.analysisCount);
+  download('federated_ma_results.csv', lines.join('\n'), 'text/csv');
+}
+
+function exportSVG() {
+  var svgEl = document.getElementById('forest-svg');
+  if (!svgEl) return;
+  download('forest_comparison.svg', svgEl.outerHTML, 'image/svg+xml');
+}
+
+function download(filename, content, type) {
+  var blob = new Blob([content], { type: type });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ===== Tab switching ===== */
+document.getElementById('tab-bar').addEventListener('click', function(e) {
+  if (!e.target.classList.contains('tab')) return;
+  var tabs = document.querySelectorAll('.tab');
+  var contents = document.querySelectorAll('.tab-content');
+  tabs.forEach(function(t){ t.classList.remove('active'); });
+  contents.forEach(function(c){ c.classList.remove('active'); });
+  e.target.classList.add('active');
+  document.getElementById('tab-' + e.target.dataset.tab).classList.add('active');
+});
+
+/* ===== Event listeners ===== */
+document.getElementById('btn-demo').addEventListener('click', function() {
+  document.getElementById('csv-input').value = DEMO_CSV;
+});
+document.getElementById('epsilon-slider').addEventListener('input', updateEpsilonDisplay);
+document.getElementById('btn-analyze').addEventListener('click', runAnalysis);
+document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+document.getElementById('btn-export-svg').addEventListener('click', exportSVG);
+document.getElementById('btn-reset-budget').addEventListener('click', function() {
+  state.totalEpsilon = 0;
+  state.analysisCount = 0;
+  document.getElementById('privacy-warning').style.display = 'none';
+  if (state.lastResults) {
+    state.lastResults.totalEpsilon = 0;
+    state.lastResults.analysisCount = 0;
+    renderGauge(state.lastResults);
+  }
+});
+
+updateEpsilonDisplay();
+</script>
+</body>
+</html>
