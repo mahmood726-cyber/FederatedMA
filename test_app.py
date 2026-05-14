@@ -3,9 +3,45 @@ Test suite for Federated Privacy-Preserving Meta-Analysis.
 Pytest + Selenium, 17 tests.
 """
 import pytest
-import os
 import time
 import json
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+REPO_ROOT = Path(__file__).resolve().parent
+APP_URL = "http://127.0.0.1:8000/index.html"
+
+
+class QuietHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(REPO_ROOT), **kwargs)
+
+    def log_message(self, format, *args):
+        return
+
+
+@pytest.fixture(scope="session")
+def app_server():
+    global APP_URL
+    try:
+        server = QuietHTTPServer(("127.0.0.1", 8000), QuietHandler)
+    except OSError:
+        server = QuietHTTPServer(("127.0.0.1", 0), QuietHandler)
+    APP_URL = f"http://127.0.0.1:{server.server_port}/index.html"
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield APP_URL
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+        server.server_close()
 
 # ---------------------------------------------------------------------------
 # Selenium / WebDriver helpers
@@ -44,12 +80,11 @@ def _get_driver():
     return driver
 
 
-@pytest.fixture(scope="module")
-def driver():
+@pytest.fixture(scope="function")
+def driver(app_server):
     """Module-scoped WebDriver fixture."""
     d = _get_driver()
-    html_path = os.path.join(os.path.dirname(__file__), "index.html")
-    d.get("file:///" + html_path.replace("\\", "/"))
+    d.get(APP_URL)
     time.sleep(1)
     yield d
     d.quit()
@@ -69,8 +104,7 @@ def _analyze(driver):
 
 def _reset_and_analyze(driver, epsilon_log_val=0.0, seed=42):
     """Full reset: reload, load demo, set epsilon/seed, analyze."""
-    html_path = os.path.join(os.path.dirname(__file__), "index.html")
-    driver.get("file:///" + html_path.replace("\\", "/"))
+    driver.get(APP_URL)
     time.sleep(0.5)
     _load_demo(driver)
     # Set epsilon slider (log scale: value 0 = epsilon 1.0)
@@ -192,8 +226,7 @@ class TestFederatedMA:
 
     def test_09_privacy_budget_increases(self, driver):
         """Privacy budget accumulates with each analysis."""
-        html_path = os.path.join(os.path.dirname(__file__), "index.html")
-        driver.get("file:///" + html_path.replace("\\", "/"))
+        driver.get(APP_URL)
         time.sleep(0.5)
         _load_demo(driver)
         _analyze(driver)
@@ -277,8 +310,7 @@ class TestFederatedMA:
 
     def test_17_negative_epsilon_rejected(self, driver):
         """Negative epsilon produces no valid DP result (validation)."""
-        html_path = os.path.join(os.path.dirname(__file__), "index.html")
-        driver.get("file:///" + html_path.replace("\\", "/"))
+        driver.get(APP_URL)
         time.sleep(0.5)
         # The slider doesn't allow negative epsilon (log scale maps to positive),
         # but test that the slider minimum yields epsilon = 0.1
